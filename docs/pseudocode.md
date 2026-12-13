@@ -1,272 +1,125 @@
 # Pseudocode
 
-## 1. Seat Initialization & Pricing Assignment
-```text
-FUNCTION initializeSeats():
-    CREATE empty ordered map seatMap
-    FOR row FROM 1 TO 5:
-        FOR column FROM 'A' TO 'F':
-            SET seatId = STRING(row) + STRING(column)
-            IF row == 1 OR row == 2:
-                SET category = "Premium"
-                SET price = 25.00
-            ELSE IF row == 3 OR row == 4:
-                SET category = "Standard"
-                SET price = 18.00
-            ELSE:
-                SET category = "Economy"
-                SET price = 12.00
-            END IF
+## Main Method
+1. Start the application on the Swing event thread.
+2. Create a new ReservationFrame window and make it visible on the screen.
 
-            CREATE Seat object with (seatId, row, column, category, price, reserved = FALSE, customerName = "")
-            PUT (seatId, Seat) into seatMap
-        END FOR
-    END FOR
-END FUNCTION
-```
+## Seat Initialization and Pricing
+Method initializeSeats:
+1. Create an empty ordered map named seatMap to store seats by their seat ID.
+2. Loop row from 1 to 5:
+    a. Loop column from 'A' to 'F':
+        1. Combine row and column into a seatId string (for example, "1A").
+        2. Check the row number to assign category and price:
+            - If row is 1 or 2, set category to "Premium" and price to 25.00.
+            - Else if row is 3 or 4, set category to "Standard" and price to 18.00.
+            - Otherwise (row 5), set category to "Economy" and price to 12.00.
+        3. Create a new Seat object with seatId, row, column, category, price, reserved set to false, and customerName set to empty.
+        4. Store the seatId and Seat object in seatMap.
 
-## 2. File Loading & Error Handling
-```text
-FUNCTION loadReservations(filePath):
-    TRY:
-        OPEN filePath for reading
-        SET skippedCount = 0
+## Loading Reservations from File
+Method loadReservations (Accepts: filePath string):
+1. Try to open the file at filePath for reading:
+    a. Initialize a skippedCount counter to 0.
+    b. Loop through each line in the file until the end:
+        1. Trim extra spaces from the line; if the line is empty, skip to the next line.
+        2. Split the line using the "|" character into an array of parts.
+        3. If there are fewer than 5 parts, add 1 to skippedCount and skip to the next line.
+        4. Extract seatId (converted to uppercase) and try to parse row as an integer and price as a decimal number.
+            - If parsing fails (NumberFormatException), add 1 to skippedCount and skip to the next line.
+        5. Read the reserved flag ("true" or "false") and the customerName (if present).
+        6. Validate the record:
+            - If seatId does not exist in seatMap, or if reserved is true while customerName is blank, add 1 to skippedCount and skip to the next line.
+        7. Look up the Seat in seatMap using seatId:
+            - If reserved is true, call the seat's reserve method with customerName.
+            - Otherwise, call the seat's cancel method.
+    c. Close the file.
+    d. If skippedCount is greater than 0, show a warning message letting the user know malformed lines were skipped.
+    e. Update the status bar to show that reservations loaded.
+2. Catch FileNotFoundException:
+    - Update the status bar to show no save file was found and all 30 seats are starting open.
+3. Catch IOException:
+    - Show an error message dialog letting the user know the file could not be read.
 
-        FOR EACH line IN file:
-            TRIM whitespace from line
-            IF line is empty:
-                CONTINUE to next line
-            END IF
+## Saving Reservations to File
+Method saveReservations (Accepts: filePath string):
+1. Try to ensure the "data" folder exists and open filePath for writing:
+    a. Loop through every Seat object in seatMap:
+        1. Format the seat's fields as "seatId|row|category|price|reserved|customerName".
+        2. Write the formatted line to the file.
+    b. Close the file.
+2. Catch IOException:
+    - Show an error message dialog letting the user know changes could not be saved to disk.
 
-            SPLIT line by "|" INTO parts
-            IF length of parts < 5:
-                INCREMENT skippedCount
-                CONTINUE to next line
-            END IF
+## Updating the GUI and Selecting a Seat
+Method refreshSeatGrid:
+1. Loop through every Seat object in seatMap:
+    a. Get the matching JButton for that seatId.
+    b. If the seat is reserved:
+        - Set the button color to red and set its text to show the seatId and "[RESERVED]".
+    c. Otherwise (the seat is open):
+        - Set the button color to green and set its text to show the seatId and price.
+    d. Update the button border:
+        - If seatId matches selectedSeatId, give it a blue border.
+        - Else if seatId is in the highlighted search list, give it an orange border.
+        - Otherwise, use the default border.
 
-            SET seatId = TRIM(parts) TO UPPERCASE
-            TRY:
-                PARSE row = INTEGER(TRIM(parts))
-                PARSE price = DOUBLE(TRIM(parts))
-            CATCH NumberFormatException:
-                INCREMENT skippedCount
-                CONTINUE to next line
-            END TRY
+Method selectSeat (Accepts: seatId string):
+1. Set selectedSeatId to seatId and look up the Seat in seatMap.
+2. Display the seat's ID, category, and price in the right-hand details panel.
+3. If the seat is reserved:
+    - Display "Reserved" and the customerName, disable the Reserve button, and enable the Cancel button.
+4. Otherwise:
+    - Display "Available", clear the customer name text box, enable the Reserve button, and disable the Cancel button.
+5. Call refreshSeatGrid to update button highlights.
 
-            SET reservedText = TRIM(parts) TO LOWERCASE
-            IF reservedText != "true" AND reservedText != "false":
-                INCREMENT skippedCount
-                CONTINUE to next line
-            END IF
-            SET isReserved = (reservedText == "true")
+## Reserving a Seat
+Method handleReserve:
+1. Check if selectedSeatId is empty; if so, show a warning message and stop.
+2. Look up the selected Seat in seatMap; if it is already reserved, show an error message and stop.
+3. Read and trim the text from the customer name input box:
+    - If the name is blank, show a warning message and stop.
+    - If the name contains the "|" character, show a warning message and stop.
+4. Call the seat's reserve method with the customer's name.
+5. Call saveReservations to write the updated list to "data/reservations.txt".
+6. Call updateSummary and selectSeat to refresh the screen, and update the status bar.
 
-            SET customerName = ""
-            IF length of parts >= 6:
-                SET customerName = TRIM(parts)
-            END IF
+## Canceling a Reservation
+Method handleCancel:
+1. Check if selectedSeatId is empty; if so, show a warning message and stop.
+2. Look up the selected Seat in seatMap; if it is not currently reserved, show an error message and stop.
+3. Show a confirmation dialog asking the user to confirm canceling the reservation for that customer and seat:
+    - If the user selects No, stop without making changes.
+4. Call the seat's cancel method to clear the customer name and mark the seat open.
+5. Call saveReservations to write the updated list to "data/reservations.txt".
+6. Call updateSummary and selectSeat to refresh the screen, and update the status bar.
 
-            IF seatMap DOES NOT CONTAIN seatId:
-                INCREMENT skippedCount
-                CONTINUE to next line
-            END IF
-            IF isReserved == TRUE AND customerName is empty:
-                INCREMENT skippedCount
-                CONTINUE to next line
-            END IF
+## Searching Reservations
+Method handleSearch:
+1. Read and trim the search query from the search text box; if it is blank, show a warning message and stop.
+2. Clear any previous search highlights.
+3. Check which search option is selected:
+    a. If searching by Seat ID:
+        1. Convert the query to uppercase.
+        2. If seatMap contains that seatId:
+            - Highlight that seat, call selectSeat to display its details, and show a dialog with its status and customer name.
+        3. Otherwise:
+            - Show an error dialog stating that the seat ID does not exist.
+    b. If searching by Customer Name:
+        1. Create an empty list named matchingSeats and convert the query to lowercase.
+        2. Loop through every Seat in seatMap:
+            - If the seat is reserved and its customerName (in lowercase) contains the search query, add the seat to matchingSeats and mark it for highlighting.
+        3. Call refreshSeatGrid to highlight all matching seats on the grid.
+        4. If matchingSeats is empty, show a message saying no matching reservations were found.
+        5. Otherwise, display a dialog listing all matching seats and customer names, and update the status bar.
 
-            GET seat FROM seatMap USING seatId
-            IF isReserved == TRUE:
-                CALL seat.reserve(customerName)
-            ELSE:
-                CALL seat.cancel()
-            END IF
-        END FOR
-
-        CLOSE file
-        IF skippedCount > 0:
-            DISPLAY warning dialog: skippedCount + " malformed record(s) skipped."
-        END IF
-        UPDATE status bar: "Reservations loaded."
-
-    CATCH FileNotFoundException:
-        UPDATE status bar: "No existing file found. Starting with all 30 seats open."
-    CATCH IOException:
-        DISPLAY error dialog: "Error reading reservation file."
-    END TRY
-END FUNCTION
-```
-
-## 3. File Saving
-```text
-FUNCTION saveReservations(filePath):
-    TRY:
-        ENSURE parent folder ("data/") exists
-        OPEN filePath for writing (overwrite)
-        FOR EACH seat IN seatMap.values():
-            WRITE seat.seatId + "|" + seat.row + "|" + seat.category + "|" +
-                  FORMAT_2_DECIMALS(seat.price) + "|" + seat.reserved + "|" + seat.customerName
-        END FOR
-        CLOSE file
-    CATCH IOException:
-        DISPLAY error dialog: "Failed to save reservations to file."
-    END TRY
-END FUNCTION
-```
-
-## 4. GUI Refresh & Seat Selection
-```text
-FUNCTION refreshSeatGrid():
-    FOR EACH seat IN seatMap.values():
-        GET button FROM buttonMap USING seat.seatId
-        IF seat.reserved == TRUE:
-            SET button background to RED
-            SET button text to seat.seatId + " [RESERVED]"
-        ELSE:
-            SET button background to GREEN
-            SET button text to seat.seatId + " $" + seat.price
-        END IF
-
-        IF seat.seatId == selectedSeatId:
-            SET button border to BLUE HIGHLIGHT
-        ELSE IF seat.seatId IS IN highlightedSearchIds:
-            SET button border to ORANGE HIGHLIGHT
-        ELSE:
-            SET button border to DEFAULT
-        END IF
-    END FOR
-END FUNCTION
-
-FUNCTION selectSeat(seatId):
-    SET selectedSeatId = seatId
-    GET seat FROM seatMap USING seatId
-    DISPLAY seat.seatId, seat.category, seat.price in side details panel
-    IF seat.reserved == TRUE:
-        DISPLAY "Reserved" and seat.customerName
-        DISABLE Reserve button, ENABLE Cancel button
-    ELSE:
-        DISPLAY "Available" and clear customer input box
-        ENABLE Reserve button, DISABLE Cancel button
-    END IF
-    CALL refreshSeatGrid()
-END FUNCTION
-```
-
-## 5. Reserving a Seat
-```text
-FUNCTION handleReserve():
-    IF selectedSeatId is empty:
-        DISPLAY warning dialog: "Please select a seat first."
-        RETURN
-    END IF
-
-    GET seat FROM seatMap USING selectedSeatId
-    IF seat.reserved == TRUE:
-        DISPLAY error dialog: "Seat " + selectedSeatId + " is already reserved."
-        RETURN
-    END IF
-
-    SET name = TRIM(customerNameField.getText())
-    IF name is empty:
-        DISPLAY warning dialog: "Please enter a customer name."
-        RETURN
-    END IF
-    IF name CONTAINS "|":
-        DISPLAY warning dialog: "Customer name cannot contain '|'."
-        RETURN
-    END IF
-
-    CALL seat.reserve(name)
-    CALL saveReservations("data/reservations.txt")
-    CALL updateSummary()
-    CALL selectSeat(selectedSeatId)
-    UPDATE status bar: "Reserved seat " + selectedSeatId + " for " + name
-END FUNCTION
-```
-
-## 6. Canceling a Reservation
-```text
-FUNCTION handleCancel():
-    IF selectedSeatId is empty:
-        DISPLAY warning dialog: "Please select a seat first."
-        RETURN
-    END IF
-
-    GET seat FROM seatMap USING selectedSeatId
-    IF seat.reserved == FALSE:
-        DISPLAY error dialog: "Seat " + selectedSeatId + " is not currently reserved."
-        RETURN
-    END IF
-
-    ASK confirmation dialog: "Cancel reservation for " + seat.customerName + " at seat " + selectedSeatId + "?"
-    IF user chooses NO:
-        RETURN
-    END IF
-
-    CALL seat.cancel()
-    CALL saveReservations("data/reservations.txt")
-    CALL updateSummary()
-    CALL selectSeat(selectedSeatId)
-    UPDATE status bar: "Canceled reservation for seat " + selectedSeatId
-END FUNCTION
-```
-
-## 7. Searching by Seat ID or Customer Name
-```text
-FUNCTION handleSearch():
-    SET query = TRIM(searchField.getText())
-    IF query is empty:
-        DISPLAY warning dialog: "Enter a seat ID or customer name to search."
-        RETURN
-    END IF
-
-    CLEAR highlightedSearchIds
-
-    IF Seat ID radio button is selected:
-        SET targetId = query TO UPPERCASE
-        IF seatMap CONTAINS targetId:
-            ADD targetId TO highlightedSearchIds
-            CALL selectSeat(targetId)
-            GET seat FROM seatMap USING targetId
-            DISPLAY info dialog with seat ID, category, price, status, and customer name
-        ELSE:
-            DISPLAY error dialog: "Seat ID '" + targetId + "' does not exist (valid: 1A-5F)."
-        END IF
-    ELSE (Customer Name radio button is selected):
-        CREATE empty list matchingSeats
-        SET lowerQuery = query TO LOWERCASE
-        FOR EACH seat IN seatMap.values():
-            IF seat.reserved == TRUE AND seat.customerName TO LOWERCASE CONTAINS lowerQuery:
-                ADD seat TO matchingSeats
-                ADD seat.seatId TO highlightedSearchIds
-            END IF
-        END FOR
-
-        CALL refreshSeatGrid()
-        IF matchingSeats is empty:
-            DISPLAY info dialog: "No reservations found matching '" + query + "'."
-        ELSE:
-            DISPLAY info dialog listing each matching seat ID, tier, price, and customer name
-            UPDATE status bar: "Found " + matchingSeats.size() + " matching seat(s)."
-        END IF
-    END IF
-END FUNCTION
-```
-
-## 8. Summary Calculation
-```text
-FUNCTION updateSummary():
-    SET totalSeats = seatMap.size()
-    SET reservedCount = 0
-    SET totalRevenue = 0.00
-
-    FOR EACH seat IN seatMap.values():
-        IF seat.reserved == TRUE:
-            INCREMENT reservedCount
-            ADD seat.price TO totalRevenue
-        END IF
-    END FOR
-
-    SET availableCount = totalSeats - reservedCount
-    UPDATE summary labels with totalSeats, reservedCount, availableCount, and formatted totalRevenue
-END FUNCTION
-```
+## Calculating the Summary
+Method updateSummary:
+1. Set totalSeats to the total count of seats in seatMap (30).
+2. Initialize reservedCount to 0 and totalRevenue to 0.00.
+3. Loop through every Seat in seatMap:
+    a. If the seat is reserved:
+        - Add 1 to reservedCount.
+        - Add the seat's price to totalRevenue.
+4. Calculate availableCount by subtracting reservedCount from totalSeats.
+5. Update the summary labels on the screen with totalSeats, reservedCount, availableCount, and formatted totalRevenue.
