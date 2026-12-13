@@ -4,7 +4,7 @@ Test 1 (Startup with missing file): Input: Delete `data/reservations.txt` and la
 
 Test 2 (Pricing tiers by row): Input: Click seat `1A` (Row 1), seat `3C` (Row 3), and seat `5F` (Row 5). Expected result: `1A` shows Premium ($25.00), `3C` shows Standard ($18.00), and `5F` shows Economy ($12.00). Actual result: Matched expected. Pass
 
-Test 3 (Reserve an open seat): Input: Select `1A`, enter `"Alice Johnson"`, and click Reserve Seat. Expected result: `1A` turns red (`[RESERVED]`), summary updates to 1 reserved, 29 available, and $25.00 revenue, and `data/reservations.txt` saves the booking. Actual result: Matched expected. Pass
+Test 3 (Reserve an open seat): Input: Select `1A`, enter `"John Doe"`, and click Reserve Seat. Expected result: `1A` turns red (`[RESERVED]`), summary updates to 1 reserved, 29 available, and $25.00 revenue, and `data/reservations.txt` saves the booking. Actual result: Matched expected. Pass
 
 Test 4 (Prevent double-booking): Input: Click reserved seat `1A`. Expected result: Reserve Seat button is disabled and the customer name box is locked so the seat cannot be double-booked. Actual result: Matched expected. Pass
 
